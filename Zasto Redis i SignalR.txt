@@ -1,0 +1,73 @@
+Redis služi kao centralni data store koji rešava konkurentnost kroz atomske operacije i TTL mehanizam za rezervacije.
+SignalR omogućava server-push arhitekturu gde backend emituje događaje svim klijentima kada se stanje promeni, čime se UI ažurira u realnom vremenu bez potrebe za polling-om.
+
+Eventi:
+StockUpdated
+QueueUpdated
+ReservationUpdated
+PurchaseCompleted
+DashboardUpdated
+
+Odlično. Sada radimo najvažniji Redis upgrade u projektu:
+atomsku rezervaciju preko Lua skripte.
+
+To znači da će ceo kritični deo:
+
+provera da li je user već kupio kartu
+
+provera da li već ima rezervaciju
+
+provera da li je već u queue-u
+
+provera stock-a
+
+rezervacija ili ubacivanje u queue
+
+biti izvršen kao jedna atomska operacija u Redis-u.
+
+To je baš ono što ti treba za odbranu projekta.
+
+
+
+Zašto je Lua ovde bolja
+
+Trenutno ReserveAsync() radi više koraka iz C# koda:
+
+GET stock
+
+EXISTS purchase
+
+EXISTS reservation
+
+ZRANK queue
+
+DECR stock
+
+HSET reservation
+
+EXPIRE reservation
+
+To radi, ali između tih poziva može da se desi konkurentni pristup.
+
+Sa Lua skriptom, Redis izvrši sve u jednom potezu, bez upadanja drugih zahteva između.
+
+Šta ćemo uraditi
+
+Menjamo samo rezervacioni tok.
+Ostalo ostaje isto.
+
+Napravimo Lua skriptu koja vraća jedan od ovih ishoda:
+
+already_purchased
+
+already_reserved
+
+already_queued
+
+reserved
+
+queued
+
+
+
+Kritična operacija rezervacije implementirana je kao atomska Redis Lua skripta. Skripta u jednom koraku proverava da li korisnik već ima kupovinu, aktivnu rezervaciju ili mesto u redu čekanja, a zatim ili smanjuje stock i kreira rezervaciju sa TTL-om, ili korisnika dodaje u prioritetni red. Time su eliminisani race condition problemi pri velikom broju konkurentnih zahteva.

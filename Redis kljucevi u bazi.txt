@@ -1,0 +1,17 @@
+concert:pitbull:stock
+concert:pitbull:queue
+concert:pitbull:queue:counter
+user:{username}
+reservation:{username}
+purchase:{username}
+
+
+KEYS * svi kljucevi
+KEYS purchase:*  - sve kupovine
+KEYS reservation:* - sve rezervacije   SCAN 0 MATCH reservation:* 
+
+KEYS user:* - svi useri
+DEL purchase:user1
+
+GET concert:pitbull:stock
+SET concert:pitbull:stock 500
